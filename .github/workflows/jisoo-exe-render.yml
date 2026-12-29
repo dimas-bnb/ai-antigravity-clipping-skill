@@ -1,0 +1,64 @@
+name: JisooExe Render Test
+
+# Pipeline proof for the JisooExe IT channel: a push under jisoo-exe/
+# renders a sample vertical MP4 on a GitHub runner and uploads it as
+# an artifact. Push-triggered because the agent connector has no
+# workflow_dispatch tool.
+"on":
+  push:
+    branches: [main]
+    paths:
+      - "jisoo-exe/**"
+      - ".github/workflows/jisoo-exe-render.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install ffmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-dejavu-core
+
+      - name: Render sample 1080x1920
+        run: |
+          mkdir -p out
+          ffmpeg -y \
+            -f lavfi -i "color=c=0x0b1020:s=1080x1920:r=30:d=5" \
+            -f lavfi -i "sine=frequency=440:sample_rate=48000:d=5" \
+            -vf "drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:text='JisooExe':fontsize=120:fontcolor=0x7ee787:x=(w-text_w)/2:y=(h-text_h)/2-120,drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf:text='render test OK':fontsize=56:fontcolor=white:x=(w-text_w)/2:y=(h-text_h)/2+40" \
+            -c:v libx264 -pix_fmt yuv420p -crf 20 -r 30 \
+            -c:a aac -b:a 128k -ar 48000 -shortest \
+            out/jisoo-exe-test.mp4
+
+      - name: Probe and verify
+        run: |
+          ffprobe -v error -select_streams v:0 \
+            -show_entries stream=codec_name,width,height,r_frame_rate \
+            -show_entries format=duration,size \
+            -of json out/jisoo-exe-test.mp4 > out/probe.json
+          cat out/probe.json
+          python3 - <<'PY'
+          import json
+          d = json.load(open("out/probe.json"))
+          s = d["streams"][0]
+          assert s["codec_name"] == "h264", s
+          assert s["width"] == 1080 and s["height"] == 1920, s
+          assert float(d["format"]["duration"]) > 4.5, d["format"]
+          print("PROBE OK", s, d["format"])
+          PY
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: jisoo-exe-test
+          path: out/
+          retention-days: 7
+          if-no-files-found: error

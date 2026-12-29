@@ -1,0 +1,6 @@
+{
+  "video_id": "test-001",
+  "tujuan": "bukti pipeline render GitHub Actions untuk channel JisooExe",
+  "format": {"width": 1080, "height": 1920, "fps": 30, "durasi_detik": 5},
+  "catatan": "push file di folder ini memicu workflow JisooExe Render Test"
+}
